@@ -1,0 +1,14 @@
+name = "hlh-license-pro"
+main = "src/index.js"
+compatibility_date = "2026-12-04"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hlh-license-db"
+database_id = "5cdaef30-8ad1-4752-af7f-37faa00aea36"
+migrations_dir = "migrations"

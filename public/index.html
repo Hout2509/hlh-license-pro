@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HLH LICENSE PRO</title><style>
+:root{color-scheme:dark;--bg:#090e1b;--panel:#141d30;--line:#29364e;--gold:#d8b66c;--muted:#aab5c7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f7fa;font:15px system-ui,Arial}
+main{max-width:1120px;margin:30px auto;padding:16px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{color:var(--gold);letter-spacing:2px;margin:0}.muted{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+input,select,button{width:100%;padding:11px;border-radius:8px;border:1px solid var(--line);background:#0b1425;color:white;margin:5px 0}
+button{background:#92713a;border:0;font-weight:700;cursor:pointer}button.alt{background:#35445e}button.danger{background:#8d3434}
+.hidden{display:none}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:850px}td,th{text-align:left;padding:10px;border-bottom:1px solid var(--line);font-size:13px}
+#msg{color:var(--gold);white-space:pre-wrap}.key{overflow-wrap:anywhere;color:#f3d58f}.small{font-size:12px}
+</style></head><body><main>
+<div class="top"><div><h1>HLH LICENSE PRO</h1><div class="muted">Cloudflare licensing administration</div></div><button id="logout" class="alt hidden" style="max-width:130px">Sign out</button></div>
+<section id="login" class="panel"><h3>Administrator login</h3><label>Admin password<input id="password" type="password" autocomplete="current-password"></label><button id="signin">Sign in</button><div class="small muted">Your password is stored as a Cloudflare Worker secret, not in this page.</div></section>
+<section id="app" class="hidden">
+<div class="panel"><h3>Create activation key</h3><div class="grid">
+<label>Customer label<input id="customer" placeholder="Customer name"></label>
+<label>Plan<select id="plan"><option value="monthly">Monthly — 30 days</option><option value="lifetime">Lifetime</option></select></label>
+<label>Notes<input id="notes" placeholder="Optional notes"></label></div>
+<button id="create">Generate license key</button><p id="newkey" class="key"></p><div class="small muted">Copy the key now. Only its SHA-256 hash is stored.</div></div>
+<div class="panel"><div class="top"><h3>License inventory</h3><button id="refresh" class="alt" style="max-width:150px">Refresh</button></div>
+<div class="tablewrap"><table><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>MT5 login</th><th>Broker server</th><th>Expiry</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+</section><p id="msg"></p></main>
+<script>
+let token="";
+const $=id=>document.getElementById(id);
+function msg(t){$("msg").textContent=t}
+async function api(path,method="GET",body=null){
+ const r=await fetch(path,{method,headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ const d=await r.json().catch(()=>({error:"Invalid server response"}));
+ if(!r.ok)throw new Error(d.error||"Request failed");return d;
+}
+$("signin").onclick=async()=>{try{const d=await api("/api/admin/login","POST",{password:$("password").value});token=d.token;$("login").classList.add("hidden");$("app").classList.remove("hidden");$("logout").classList.remove("hidden");msg("Signed in.");await refresh()}catch(e){msg(e.message)}};
+$("logout").onclick=()=>{token="";location.reload()};
+$("create").onclick=async()=>{try{const d=await api("/api/admin/licenses","POST",{plan:$("plan").value,customer_label:$("customer").value,notes:$("notes").value});$("newkey").textContent="NEW KEY — COPY NOW: "+d.activation_key;try{await navigator.clipboard.writeText(d.activation_key)}catch{}msg("License created.");await refresh()}catch(e){msg(e.message)}};
+async function refresh(){try{const d=await api("/api/admin/licenses");$("rows").replaceChildren();for(const l of d.licenses){const tr=document.createElement("tr");for(const v of [l.customer_label||"—",l.plan,l.status,l.bound_login||"Unbound",l.bound_broker_server||"Unbound",l.expires_at?new Date(l.expires_at).toLocaleString():"Never"]){const td=document.createElement("td");td.textContent=v;tr.append(td)}const td=document.createElement("td");for(const [label,action] of [["Suspend","suspend"],["Activate","activate"],["Revoke","revoke"]]){const b=document.createElement("button");b.textContent=label;b.className=action==="revoke"?"danger":"alt";b.style.width="auto";b.onclick=async()=>{try{await api("/api/admin/action","POST",{id:l.id,action});await refresh();msg("License updated.")}catch(e){msg(e.message)}};td.append(b)}if(l.plan==="monthly"){const b=document.createElement("button");b.textContent="+30 days";b.style.width="auto";b.onclick=async()=>{try{await api("/api/admin/action","POST",{id:l.id,action:"extend",days:30});await refresh();msg("License extended.")}catch(e){msg(e.message)}};td.append(b)}tr.append(td);$("rows").append(tr)}}catch(e){msg(e.message)}}
+$("refresh").onclick=refresh;
+$("password").addEventListener("keydown",e=>{if(e.key==="Enter")$("signin").click()});
+</script></body></html>
