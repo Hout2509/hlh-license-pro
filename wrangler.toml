@@ -13,5 +13,5 @@ database_name = "hlh-license-db"
 database_id = "5cdaef30-8ad1-4752-af7f-37faa00aea36"
 migrations_dir = "migrations"
 
-[vars]
+[[[vars]]]
 ADMIN_PASSWORD = "admin811"
